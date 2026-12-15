@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.1.2](https://github.com/getmilpa/jobs/compare/v0.1.1...v0.1.2) (2026-12-15)
+
+
+### Bug Fixes
+
+* **jobs:** guard boot-time store registration guidance in capability briefing ([#4](https://github.com/getmilpa/jobs/issues/4)) ([c4d029a](https://github.com/getmilpa/jobs/commit/c4d029a17e12a840688c27d97094efea5e7b9950))
+
 ## [0.1.1](https://github.com/getmilpa/jobs/compare/v0.1.0...v0.1.1) (2026-12-15)
 
 
