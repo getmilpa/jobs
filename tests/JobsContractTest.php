@@ -179,4 +179,21 @@ final class JobsContractTest extends TestCase
             @rmdir($dir);
         }
     }
+
+    public function testCapabilityBriefingDocumentsBootTimeStoreRegistration(): void
+    {
+        $manifest = json_decode((string) file_get_contents(\dirname(__DIR__) . '/composer.json'), true, 512, \JSON_THROW_ON_ERROR);
+        self::assertIsArray($manifest);
+        $extra = $manifest['extra'] ?? null;
+        self::assertIsArray($extra);
+        $milpa = $extra['milpa'] ?? null;
+        self::assertIsArray($milpa);
+        $capability = $milpa['capability'] ?? null;
+        self::assertIsArray($capability);
+        $briefing = $capability['briefing'] ?? null;
+        self::assertIsString($briefing);
+        self::assertStringContainsString('JobStoreInterface::class', $briefing);
+        self::assertStringContainsString('IdempotencyStoreInterface::class', $briefing);
+        self::assertStringContainsString('FileJobStore', $briefing);
+    }
 }
