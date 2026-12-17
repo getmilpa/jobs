@@ -22,7 +22,9 @@
         }
     ],
     "require": {
-        "php": ">=8.3"
+        "php": ">=8.3",
+        "milpa/command": ">=0.32 <1.0",
+        "psr/container": "^2.0"
     },
     "require-dev": {
         "friendsofphp/php-cs-fixer": "^3.75",
@@ -57,12 +59,20 @@
                     "Milpa\\Jobs\\FileJobStore",
                     "Milpa\\Jobs\\FileIdempotencyStore",
                     "Milpa\\Jobs\\InMemoryJobStore",
-                    "Milpa\\Jobs\\InMemoryIdempotencyStore"
+                    "Milpa\\Jobs\\InMemoryIdempotencyStore",
+                    "Milpa\\Jobs\\DeadLetterRequeueInterface",
+                    "jobs:status",
+                    "jobs:work",
+                    "jobs:dlq:list",
+                    "jobs:dlq:retry"
+                ],
+                "operations": [
+                    "Milpa\\Jobs\\Operations\\JobsOperations"
                 ],
                 "provides": [
                     "async.jobs"
                 ],
-                "briefing": "Composer library milpa/jobs is installed and autoloaded (do NOT add to plugin requires; never spawns daemons — an external supervisor runs worker steps). Register Milpa\\Jobs\\JobStoreInterface::class and Milpa\\Jobs\\IdempotencyStoreInterface::class (plus any Milpa\\Jobs\\JobWorker service) in your plugin boot() BEFORE implementing operations that inject them: use InMemoryJobStore/InMemoryIdempotencyStore when config storage.driver === 'memory' and FileJobStore/FileIdempotencyStore under RootResolver + '/var/...' otherwise so both TestApp and multi-process CLI runs stay durable. Create versioned envelopes via Milpa\\Jobs\\JobEnvelope::create($type, $payload, $idempotencyKey, schemaVersion: 1), and run bounded steps with JobWorker::processNext($now) or processBatch($maxJobs, $now). Idempotency keys are persisted before queue ack so a crash between commit and ack executes zero duplicate domain handlers; PoisonJobException, unknown job types, and exhausted RetryPolicy attempts route straight to deadLetters().",
+                "briefing": "milpa/jobs is an autoloaded library. In plugin boot(), register Milpa\\Jobs\\JobStoreInterface::class and Milpa\\Jobs\\IdempotencyStoreInterface::class. Use InMemoryJobStore and InMemoryIdempotencyStore for tests, or FileJobStore and FileIdempotencyStore under the app's writable var directory for separate CLI processes. Enqueue JobEnvelope::create($type, $payload, $idempotencyKey, schemaVersion: 1). Bind Milpa\\Jobs\\JobWorker::class with handlers and the same stores to run jobs:work (max 1..500, default 20). Schedule each batch through an external supervisor. Use jobs:status for counts and jobs:dlq:list for failures. jobs:dlq:retry requires job_id and a store implementing Milpa\\Jobs\\DeadLetterRequeueInterface. Both built-in stores support it. An optional Milpa\\Interfaces\\Clock supplies the current time.",
                 "contracts": {
                     "async.jobs": "Milpa\\Jobs\\JobWorker"
                 }

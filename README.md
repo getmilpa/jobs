@@ -9,7 +9,7 @@
 
 # Milpa Jobs
 
-> Opt-in **durable background jobs** with explicitly versioned **`JobEnvelope`**, commit-before-ack **idempotency ledger**, exponential **`RetryPolicy`**, **dead-letter queue**, and supervisor-driven worker steps — zero hidden daemons, zero duplicate side effects on worker crashes, PHPStan Level 8 clean.
+> Run bounded batches of **background jobs** with versioned envelopes, an **idempotency ledger**, exponential backoff and a **dead-letter queue**.
 
 [![CI](https://github.com/getmilpa/jobs/actions/workflows/ci.yml/badge.svg)](https://github.com/getmilpa/jobs/actions/workflows/ci.yml)
 [![Packagist](https://img.shields.io/packagist/v/milpa/jobs.svg)](https://packagist.org/packages/milpa/jobs)
@@ -26,7 +26,7 @@ composer require milpa/jobs
 Or via Milpa's governed capability path:
 
 ```bash
-php bin/coa capabilities:enable jobs --sign
+php bin/coa capabilities:enable milpa/jobs --sign
 ```
 
 ## Quick Start
@@ -60,10 +60,51 @@ $results = $worker->processBatch(maxJobs: 20);
 
 Run worker steps from an external process supervisor (systemd, cron, Kubernetes CronJob, or your container entrypoint) — `milpa/jobs` never spawns background daemons itself.
 
+## Queue operations
+
+`php bin/coa capabilities:enable milpa/jobs --sign` declares
+`Milpa\Jobs\Operations\JobsOperations` in `config/operations.php`. Add the
+same provider there if you installed the package with Composer alone.
+
+In plugin `boot()`, bind `JobStoreInterface::class` to the shared store
+and `JobWorker::class` to a worker configured with that store, a durable
+idempotency ledger and your handlers. Register `Milpa\Interfaces\Clock::class`
+to control the batch and retry timestamps. The default clock uses `time()`.
+The CLI, TUI and MCP resolve these bindings on each call, so the app can
+boot before you configure a worker.
+
+| CLI command | Behavior |
+| --- | --- |
+| `php bin/coa jobs:status --json` | Count pending jobs and dead letters. |
+| `php bin/coa jobs:work --max=10 --sign --json` | Process up to ten due jobs and report outcomes. Requires `jobs:work`. |
+| `php bin/coa jobs:dlq:list --json` | Read each failure's job ID, type, attempt count, reason and timestamp. |
+| `php bin/coa jobs:dlq:retry --job_id=job_42 --sign --json` | Move one dead letter back to the queue. Requires `jobs:dlq:retry`. |
+
+`jobs:work` runs one batch and exits. `max` accepts integers from 1 to 500
+and defaults to 20. Schedule repeated runs through your supervisor.
+`processed` is the total number of jobs handled during the batch. The
+`counts` object breaks that total down by `processed`, `deduplicated`,
+`retried` and `dead_lettered`. An idle batch has a total of zero.
+
+Both built-in stores implement `DeadLetterRequeueInterface`. A retry preserves
+the job ID, payload and idempotency key, clears the last error, resets the attempt
+count to zero and makes the job due immediately. Third-party stores can opt in
+without changing `JobStoreInterface`. An unsupported retry, a missing job or
+an ID already queued or leased returns `ok: false`. An active ID keeps its
+current lease and its dead letter remains available.
+
+`FileJobStore` moves the record under one exclusive lock. If the write or
+atomic rename fails, the store raises `JobException` and keeps the original
+queue. The idempotency ledger still applies to requeued jobs. Keep handlers
+idempotent in case a process stops between a domain side effect and the
+ledger write.
+
 ## Public API
 
 | Class or Interface | Role |
 | --- | --- |
+| `Milpa\Jobs\DeadLetterRequeueInterface` | Optional atomic retry of one dead letter |
+| `Milpa\Jobs\Operations\JobsOperations` | Lazy provider for the four queue operations |
 | `Milpa\Jobs\JobEnvelope` | Immutable versioned job envelope carrying mandatory `idempotencyKey` |
 | `Milpa\Jobs\RetryPolicy` | Deterministic capped exponential backoff and attempt ceiling |
 | `Milpa\Jobs\JobStoreInterface` | Queue, lease reservation, release, and dead-letter storage contract |

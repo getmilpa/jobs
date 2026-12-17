@@ -17,7 +17,7 @@ namespace Milpa\Jobs;
 /**
  * Deterministic in-memory {@see JobStoreInterface} for fast unit tests and ephemeral workers.
  */
-final class InMemoryJobStore implements JobStoreInterface
+final class InMemoryJobStore implements JobStoreInterface, DeadLetterRequeueInterface
 {
     /** @var array<string, array{job: JobEnvelope, leased_until: int}> */
     private array $queue = [];
@@ -81,6 +81,28 @@ final class InMemoryJobStore implements JobStoreInterface
     {
         unset($this->queue[$job->id]);
         $this->dlq[] = new DeadLetterRecord($job, $reason, $failedAt);
+    }
+
+    /**
+     * {@inheritDoc}
+     */
+    public function requeueDeadLetter(string $jobId, int $now): bool
+    {
+        if (isset($this->queue[$jobId])) {
+            return false;
+        }
+
+        foreach ($this->dlq as $index => $record) {
+            if ($record->job->id === $jobId) {
+                $job = $record->job->withAttempt(0, $now);
+                array_splice($this->dlq, $index, 1);
+                $this->enqueue($job);
+
+                return true;
+            }
+        }
+
+        return false;
     }
 
     /**

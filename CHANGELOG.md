@@ -1,5 +1,16 @@
 # Changelog
 
+## [0.2.0](https://github.com/getmilpa/jobs/compare/v0.1.2...v0.2.0) (2026-12-17)
+
+### Features
+
+* Inspect the queue with `jobs:status` and `jobs:dlq:list`. Run a single bounded batch with `jobs:work` and retry a specific dead letter with `jobs:dlq:retry`. These operations resolve application services on demand from the CLI, TUI and MCP.
+* The in-memory and file stores implement `DeadLetterRequeueInterface` without changing `JobStoreInterface`. Retries preserve the job identity and idempotency key. A missing or active ID leaves the queue and dead letter unchanged.
+
+### Bug fixes
+
+* The file store checks the exclusive lock, full write and atomic rename before confirming a change. Failed writes leave the original queue in place.
+
 ## [0.1.2](https://github.com/getmilpa/jobs/compare/v0.1.1...v0.1.2) (2026-12-15)
 
 
