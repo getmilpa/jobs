@@ -17,7 +17,7 @@ namespace Milpa\Jobs;
 /**
  * Crash-safe JSON file-backed {@see JobStoreInterface} using exclusive file locks and atomic renames.
  */
-final readonly class FileJobStore implements JobStoreInterface
+final readonly class FileJobStore implements JobStoreInterface, DeadLetterRequeueInterface
 {
     public function __construct(private string $path)
     {
@@ -111,6 +111,31 @@ final readonly class FileJobStore implements JobStoreInterface
     /**
      * {@inheritDoc}
      */
+    public function requeueDeadLetter(string $jobId, int $now): bool
+    {
+        return $this->mutate(static function (array $state) use ($jobId, $now): array {
+            if (isset($state['queue'][$jobId])) {
+                return [$state, false];
+            }
+
+            foreach ($state['dlq'] as $index => $row) {
+                $record = DeadLetterRecord::fromArray($row);
+                if ($record->job->id === $jobId) {
+                    $job = $record->job->withAttempt(0, $now);
+                    array_splice($state['dlq'], $index, 1);
+                    $state['queue'][$jobId] = ['job' => $job->toArray(), 'leased_until' => 0];
+
+                    return [$state, true];
+                }
+            }
+
+            return [$state, false];
+        });
+    }
+
+    /**
+     * {@inheritDoc}
+     */
     public function deadLetters(): array
     {
         $state = $this->readState();
@@ -141,19 +166,25 @@ final readonly class FileJobStore implements JobStoreInterface
         if (!is_dir($dir)) {
             mkdir($dir, 0o775, true);
         }
-        $lock = fopen($this->path . '.lock', 'cb');
-        if ($lock === false) {
-            throw new JobException(\sprintf('Cannot open lock file for "%s".', $this->path));
+        $lock = @fopen($this->path . '.lock', 'cb');
+        if ($lock === false || !flock($lock, \LOCK_EX)) {
+            throw new JobException(\sprintf('Cannot lock job store "%s".', $this->path));
         }
 
         try {
-            flock($lock, \LOCK_EX);
             $state = $this->readState();
             [$nextState, $result] = $fn($state);
+            if ($nextState === $state) {
+                return $result;
+            }
+
             $tmp = $this->path . '.tmp.' . bin2hex(random_bytes(4));
-            $encoded = json_encode($nextState, \JSON_PRETTY_PRINT | \JSON_UNESCAPED_SLASHES | \JSON_THROW_ON_ERROR);
-            file_put_contents($tmp, $encoded . "\n", \LOCK_EX);
-            rename($tmp, $this->path);
+            $encoded = json_encode($nextState, \JSON_PRETTY_PRINT | \JSON_UNESCAPED_SLASHES | \JSON_THROW_ON_ERROR) . "\n";
+            if (@file_put_contents($tmp, $encoded, \LOCK_EX) !== \strlen($encoded) || !@rename($tmp, $this->path)) {
+                @unlink($tmp);
+
+                throw new JobException(\sprintf('Cannot persist job store "%s".', $this->path));
+            }
 
             return $result;
         } finally {
