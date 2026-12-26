@@ -38,6 +38,12 @@ final readonly class JobsOperations implements CommandProvider
     private const DEFAULT_BATCH = 20;
     private const MAX_BATCH = 500;
 
+    /**
+     * The input of a command that takes none, closed. Left undeclared, a flag it does not have reached a handler that
+     * reads no input, and `jobs:status --type=mail` counted every job.
+     */
+    private const NO_INPUT = ['type' => 'object', 'properties' => [], 'required' => [], 'additionalProperties' => false];
+
     /** Defer all queue and clock lookups until an operation runs. */
     public function __construct(private ContainerInterface $container)
     {
@@ -55,6 +61,7 @@ final readonly class JobsOperations implements CommandProvider
                 name: 'jobs:status',
                 description: 'Count pending jobs and dead letters.',
                 handler: $this->status(...),
+                inputSchema: self::NO_INPUT,
                 surfaces: self::SURFACES,
                 effects: EffectProfile::readOnly(),
             ),
@@ -78,6 +85,7 @@ final readonly class JobsOperations implements CommandProvider
                 name: 'jobs:dlq:list',
                 description: 'List failed jobs with attempts, reasons and timestamps.',
                 handler: $this->deadLetters(...),
+                inputSchema: self::NO_INPUT,
                 surfaces: self::SURFACES,
                 effects: EffectProfile::readOnly(),
             ),

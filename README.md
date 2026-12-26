@@ -80,6 +80,9 @@ boot before you configure a worker.
 | `php bin/coa jobs:dlq:list --json` | Read each failure's job ID, type, attempt count, reason and timestamp. |
 | `php bin/coa jobs:dlq:retry --job_id=job_42 --sign --json` | Move one dead letter back to the queue. Requires `jobs:dlq:retry`. |
 
+`jobs:status` and `jobs:dlq:list` take no input: a flag such as `--type=mail` is
+refused, not ignored.
+
 `jobs:work` runs one batch and exits. `max` accepts integers from 1 to 500
 and defaults to 20. Schedule repeated runs through your supervisor.
 `processed` is the total number of jobs handled during the batch. The
