@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.2.2](https://github.com/getmilpa/jobs/compare/v0.2.1...v0.2.2) (2026-12-26)
+
+
+### Bug Fixes
+
+* **operations:** refuse unknown flags on jobs:status and jobs:dlq:list ([#14](https://github.com/getmilpa/jobs/issues/14)) ([4726454](https://github.com/getmilpa/jobs/commit/4726454d7e2e377ecc21a869b95dd9e601d61a78))
+
 ## [0.2.1](https://github.com/getmilpa/jobs/compare/v0.2.0...v0.2.1) (2026-12-19)
 
 ### Bug Fixes
